@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WH-Questions Tap Game</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:"Arial Rounded MT Bold","Comic Sans MS",Tahoma,sans-serif;background:#eef7ff;color:#08204d}
+.screen{display:none;min-height:100vh;padding:20px}.active{display:block}
+.card{max-width:1100px;margin:auto;background:#fff;border:5px solid #1456b8;border-radius:28px;padding:24px;box-shadow:0 15px 40px #0002}
+h1{font-size:clamp(34px,6vw,70px);text-align:center;margin:0;color:#08286b;text-shadow:4px 4px 0 #ffe27a}
+.sub{text-align:center;font-size:24px;font-weight:bold;color:#1363d1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{background:#f8fbff;border:3px solid #d5e8ff;border-radius:22px;padding:16px}
+label{font-weight:bold}.row{display:flex;gap:12px;align-items:center;margin:10px 0;flex-wrap:wrap}.row label{min-width:160px}
+input,select{padding:10px;border:3px solid #c7ddff;border-radius:14px;font-family:inherit;font-size:16px;flex:1}
+.words{display:grid;grid-template-columns:1fr 1fr;gap:8px}.words label{background:white;border:2px solid #d8e8ff;border-radius:14px;padding:8px;display:flex;gap:8px;align-items:center}
+button{border:0;border-radius:18px;padding:13px 18px;font-weight:900;font-size:20px;cursor:pointer;color:white;background:#1769e0;box-shadow:0 7px 0 #0b469d}
+button.orange{background:#ff9f1c;box-shadow:0 7px 0 #b86600} button.red{background:#ff4757;box-shadow:0 7px 0 #aa1d28}
+.btns{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:18px}.note{background:#fff7d0;border-left:8px solid #ffd54f;border-radius:14px;padding:14px;line-height:1.55}
+#game{padding:0;background:#001945;overflow:hidden}.stage{position:relative;width:100vw;height:100vh;overflow:hidden;background:#001945;touch-action:none}
+#video{display:none}#canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:5;pointer-events:none}
+.hud div{background:#ffffffe8;border:3px solid #fff;border-radius:18px;padding:8px 12px;text-align:center;font-weight:900;color:#08286b;box-shadow:0 6px 18px #0004;min-width:90px}
+.hud span{display:block;font-size:32px;color:#ff3d81}
+.instruction{position:absolute;top:88px;left:50%;transform:translateX(-50%);z-index:6;background:#fffffff2;border:5px solid white;border-radius:24px;box-shadow:0 12px 28px #0004;padding:14px 22px;font-size:clamp(22px,4vw,48px);font-weight:1000;text-align:center;color:#061d54;max-width:calc(100vw - 20px)}
+.instruction b{color:#ff3d81}.bonus{background:#fff2a6;animation:pulse 1s infinite}@keyframes pulse{50%{transform:translateX(-50%) scale(1.04)}}
+.target{position:absolute;transform:translate(-50%,-50%);width:190px;height:110px;border-radius:24px;border:5px solid #fff;background:linear-gradient(#fff,#e8f4ff);box-shadow:0 10px 25px #0005;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:4;user-select:none;touch-action:none}
+.target .eng{font-size:34px;font-weight:1000;color:#06215d}.target .thai{font-size:17px;color:#2353ad;font-weight:bold;text-align:center;margin-top:6px}
+.target.cal{border-color:#ffd54f;cursor:grab}.target.cal:after{content:"ลากให้ตรงกรวย";position:absolute;bottom:-25px;background:#06215d;color:white;padding:3px 9px;border-radius:99px;font-size:13px}
+.good{background:linear-gradient(#ebffef,#baffc2)!important;filter:drop-shadow(0 0 18px #51ff7b);transform:translate(-50%,-50%) scale(1.08)}
+.bad{background:linear-gradient(#fff0f0,#ffb7bd)!important;filter:drop-shadow(0 0 18px #ff4b5b);transform:translate(-50%,-50%) scale(1.08)}
+.feedback{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);z-index:9;font-size:clamp(48px,9vw,120px);font-weight:1000;opacity:0;text-shadow:0 5px 0 #0002,0 0 15px #fff;transition:.2s;color:#22c55e;pointer-events:none}.feedback.show{opacity:1;transform:translate(-50%,-50%) scale(1.05)}.feedback.wrong{color:#ff4757}.feedback.bonusText{color:#ffcf00}
+.controls{position:absolute;left:12px;bottom:12px;z-index:10;display:flex;gap:8px;flex-wrap:wrap}.controls button{font-size:16px;padding:10px 14px;border-radius:14px;background:#fff;color:#09316f;box-shadow:0 5px 15px #0004}.controls .red{background:#ff4757;color:white}
+.help{position:absolute;right:12px;bottom:12px;width:min(420px,calc(100vw - 24px));background:#fffffff0;border:3px solid white;border-radius:20px;padding:14px;z-index:8;line-height:1.5;font-weight:bold;box-shadow:0 8px 20px #0004}.hide{display:none!important}
+.results{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.result{background:#fff;border:3px solid #d7e8ff;border-radius:20px;padding:18px;text-align:center}.result .v{font-size:40px;color:#ff3d81;font-weight:1000}
+table{width:100%;border-collapse:collapse;background:white;border-radius:16px;overflow:hidden;margin-top:10px}th,td{padding:10px;border-bottom:1px solid #e3efff;text-align:center}th{background:#1769e0;color:white}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.words{grid-template-columns:1fr}.target{width:145px;height:88px}.target .eng{font-size:25px}.instruction{top:118px}.help{font-size:13px}.controls{bottom:165px}.hud div{min-width:75px;font-size:12px}.hud span{font-size:24px}}
+</style>
+</head>
+<body>
+<section id="setup" class="screen active">
+<div class="card">
+<h1>WH-Questions Tap Game</h1>
+<p class="sub">เกมแตะคำศัพท์ด้วย AI ผ่านกล้อง เหมาะสำหรับ ป.5-6</p>
+<div class="note"><b>วิธีใช้:</b> เลือกคำศัพท์ กดเริ่มกล้อง ลากกรอบคำศัพท์บนจอให้ตรงกับกรวย/บัตรคำจริง แล้วให้นักเรียนวิ่งไปแตะคำตอบ ระบบใช้ตำแหน่งข้อมือซ้าย/ขวาตรวจจับการแตะ</div>
+<div class="grid">
+<div class="panel">
+<h2>👩‍🏫 Teacher Mode</h2>
+<div class="row"><label>ชื่อผู้เล่น</label><input id="player" value="Student 1"></div>
+<div class="row"><label>เวลาแข่งขัน</label><select id="duration"><option>30</option><option selected>60</option><option>90</option></select></div>
+<div class="row"><label>จำนวนข้อ</label><select id="qcount"><option>5</option><option selected>10</option><option>15</option></select></div>
+<div class="row"><label>จำนวนจุด/กรวย</label><select id="slots"><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+<div class="row"><label>Bonus Round</label><select id="bonus"><option value="true" selected>เปิด</option><option value="false">ปิด</option></select></div>
+<div class="row"><label>โหมดซิกแซก</label><select id="zigzag"><option value="false" selected>ปิด</option><option value="true">เปิดแบบง่าย</option></select></div>
+</div>
+<div class="panel">
+<h2>📚 คำศัพท์</h2>
+<div id="wordBox" class="words"></div>
+<div class="btns"><button class="orange" onclick="allWords(true)">เลือกทั้งหมด</button><button class="red" onclick="allWords(false)">ล้าง</button></div>
+</div>
+</div>
+<div id="err" class="note" style="display:none;background:#ffe5e8;border-left-color:#ff4757"></div>
+<div class="btns"><button onclick="prepare()">🎮 เริ่มตั้งค่ากล้อง</button><button class="orange" onclick="show('result');scoreboard()">🏆 Top 10</button></div>
+</div>
+</section>
+
+<section id="game" class="screen">
+<div class="stage" id="stage">
+<video id="video" playsinline></video><canvas id="canvas"></canvas>
+<div class="hud"><div>คะแนน<span id="score">0</span></div><div>เวลา<span id="time">60</span></div><div>ข้อ<span id="qno">0/10</span></div><div>ถูก<span id="ok">0</span></div></div>
+<div id="inst" class="instruction">ลากกรอบคำศัพท์ให้ตรงกับกรวยจริง</div>
+<div id="targets"></div><div id="feed" class="feedback"></div>
+<div class="controls"><button id="playBtn" onclick="play()">▶ เริ่มเล่น</button><button onclick="shuffleSlots()">🔀 จัดตำแหน่งใหม่</button><button class="red" onclick="exitGame()">ออก</button></div>
+<div id="help" class="help"><b>ขั้นตั้งค่าจุดแตะ</b><br>1) ลากกรอบคำศัพท์ให้ตรงกับกรวย/บัตรคำจริง<br>2) ให้เห็นมือและลำตัวของผู้เล่นชัดเจน<br>3) กด “เริ่มเล่น”<br><small>ต้องเปิดผ่าน HTTPS หรือ localhost และต้องมีอินเทอร์เน็ตเพื่อโหลด MediaPipe</small></div>
+</div>
+</section>
+
+<section id="result" class="screen">
+<div class="card">
+<h1>Game Result</h1><p id="level" class="sub">Great job!</p>
+<div class="results">
+<div class="result">🏆<br>คะแนนรวม<div id="rScore" class="v">0</div></div>
+<div class="result">✅<br>ข้อถูก<div id="rOk" class="v">0</div></div>
+<div class="result">❌<br>ข้อผิด<div id="rBad" class="v">0</div></div>
+<div class="result">⚡<br>เวลาเฉลี่ย<div id="rAvg" class="v">0s</div></div>
+</div>
+<div class="panel" style="margin-top:18px"><h2>🏅 Top 10</h2><table><thead><tr><th>อันดับ</th><th>ชื่อ</th><th>คะแนน</th><th>ถูก</th><th>วันที่</th></tr></thead><tbody id="scoreTable"></tbody></table></div>
+<div class="btns"><button onclick="show('setup')">เล่นอีกครั้ง</button><button class="red" onclick="clearBoard()">ล้าง Top 10</button></div>
+</div>
+</section>
+
+<script>
+const WORDS=[
+ {eng:"What",thai:"อะไร",use:"ถามสิ่งของ/ข้อมูล/สิ่งที่ทำ"},
+ {eng:"When",thai:"เมื่อไหร่",use:"ถามเวลา"},
+ {eng:"Where",thai:"ที่ไหน",use:"ถามสถานที่"},
+ {eng:"Why",thai:"ทำไม",use:"ถามเหตุผล"},
+ {eng:"Which",thai:"ตัวเลือกใด",use:"ถามตัวเลือก"},
+ {eng:"Who",thai:"ใคร",use:"ถามบุคคล"},
+ {eng:"Whose",thai:"ของใคร",use:"ถามเจ้าของ"},
+ {eng:"How",thai:"อย่างไร",use:"ถามวิธีการ"},
+ {eng:"How old",thai:"อายุเท่าไหร่",use:"ถามอายุ"},
+ {eng:"How many",thai:"จำนวนเท่าไหร่",use:"ถามจำนวน"},
+ {eng:"How much",thai:"ราคาเท่าไหร่ / ปริมาณเท่าไหร่",use:"ถามราคา/ปริมาณ"}
+];
+let selected=[...WORDS],settings={},pose,camera,video,canvas,ctx,targets=[],playing=false,choice=[],correctWord=null;
+let score=0,ok=0,bad=0,qno=0,tleft=60,qtotal=10,timer,startTime,cool=false,bonusMode=false,bonusEnd=0,bonusMarks={},zigPassed=true;
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+function init(){let b=$('wordBox');WORDS.forEach((w,i)=>{let l=document.createElement('label');l.innerHTML=`<input class="wc" type="checkbox" value="${i}" checked> <span><b>${w.eng}</b> = ${w.thai}<br><small>${w.use}</small></span>`;b.appendChild(l)})}
+function allWords(v){document.querySelectorAll('.wc').forEach(c=>c.checked=v)}
+function readSet(){selected=[...document.querySelectorAll('.wc:checked')].map(c=>WORDS[+c.value]);if(selected.length<3){$('err').style.display='block';$('err').textContent='กรุณาเลือกคำศัพท์อย่างน้อย 3 คำ';return false}$('err').style.display='none';settings={player:$('player').value.trim()||'Student',duration:+$('duration').value,qcount:+$('qcount').value,slots:+$('slots').value,bonus:$('bonus').value==='true',zig:$('zigzag').value==='true'};if(settings.slots>selected.length)settings.slots=selected.length;return true}
+async function prepare(){if(!readSet())return;show('game');video=$('video');canvas=$('canvas');ctx=canvas.getContext('2d');resize();window.onresize=resize;makeTargets();await startCam()}
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx=canvas.getContext('2d');ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+function positions(n){return [{x:.2,y:.66},{x:.5,y:.74},{x:.8,y:.66},{x:.2,y:.43},{x:.8,y:.43},{x:.5,y:.50}].slice(0,n)}
+function makeTargets(){let wrap=$('targets');wrap.innerHTML='';targets=positions(settings.slots).map((p,i)=>({x:p.x,y:p.y,el:null,word:null}));targets.forEach((t,i)=>{let d=document.createElement('div');d.className='target cal';d.innerHTML=`<div class="eng">จุด ${i+1}</div><div class="thai">กรวย/บัตรคำ</div>`;wrap.appendChild(d);t.el=d;pos(t);drag(t)})}
+function pos(t){t.el.style.left=(t.x*innerWidth)+'px';t.el.style.top=(t.y*innerHeight)+'px'}
+function shuffleSlots(){positions(settings.slots).sort(()=>Math.random()-.5).forEach((p,i)=>{targets[i].x=p.x;targets[i].y=p.y;pos(targets[i])})}
+function drag(t){let on=false;let move=e=>{if(!on||playing)return;let p=e.touches?e.touches[0]:e;t.x=Math.min(.95,Math.max(.05,p.clientX/innerWidth));t.y=Math.min(.92,Math.max(.12,p.clientY/innerHeight));pos(t);e.preventDefault()};t.el.onmousedown=t.el.ontouchstart=e=>{if(!playing){on=true;e.preventDefault()}};addEventListener('mousemove',move);addEventListener('touchmove',move,{passive:false});addEventListener('mouseup',()=>on=false);addEventListener('touchend',()=>on=false)}
+async function startCam(){try{if(!window.Pose)throw Error('โหลด MediaPipe ไม่สำเร็จ');pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}`});pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.55,minTrackingConfidence:.55});pose.onResults(draw);camera=new Camera(video,{onFrame:async()=>pose.send({image:video}),width:1280,height:720});await camera.start()}catch(e){$('inst').innerHTML='เปิดกล้องไม่ได้';$('help').innerHTML='<b>เกิดข้อผิดพลาด</b><br>'+e.message+'<br>ลองเปิดผ่าน Chrome, HTTPS หรือ localhost และอนุญาตกล้อง'}}
+function point(l,w,h){return{x:(1-l.x)*w,y:l.y*h,v:l.visibility??1}}
+function draw(res){let w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);if(res.image){ctx.save();ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(res.image,0,0,w,h);ctx.restore()}ctx.fillStyle='rgba(0,20,60,.18)';ctx.fillRect(0,0,w,h);let lm=res.poseLandmarks;if(lm){skel(lm,w,h);if(playing)touch(lm,w,h)}if(settings.zig&&playing)zig(w,h,lm)}
+function skel(l,w,h){[[11,13],[13,15],[12,14],[14,16],[11,12],[23,24],[11,23],[12,24]].forEach(([a,b])=>{let p=point(l[a],w,h),q=point(l[b],w,h);if(p.v>.45&&q.v>.45){ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}});[15,16,11,12,23,24].forEach(i=>{let p=point(l[i],w,h);if(p.v>.45){ctx.beginPath();ctx.arc(p.x,p.y,i>14?14:8,0,7);ctx.fillStyle=i>14?'#ffd54f':'#34d399';ctx.fill();ctx.strokeStyle='#08245e';ctx.lineWidth=3;ctx.stroke()}})}
+function zig(w,h,lm){ctx.strokeStyle=zigPassed?'#33ff77':'#ffd54f';ctx.lineWidth=8;ctx.setLineDash([18,14]);ctx.beginPath();[[.15,.32],[.85,.42],[.15,.55],[.85,.65]].forEach((p,i)=>i?ctx.lineTo(p[0]*w,p[1]*h):ctx.moveTo(p[0]*w,p[1]*h));ctx.stroke();ctx.setLineDash([]);if(lm&&!zigPassed){let a=point(lm[23],w,h),b=point(lm[24],w,h),y=(a.y+b.y)/2;if(y>h*.35&&y<h*.76)zigPassed=true}}
+function play(){playing=true;$('playBtn').classList.add('hide');$('help').classList.add('hide');targets.forEach(t=>t.el.classList.remove('cal'));score=ok=bad=qno=0;tleft=settings.duration;qtotal=settings.qcount;bonusMarks={};startTime=Date.now();nextQ();timer=setInterval(()=>{tleft--;hud();let el=settings.duration-tleft;if(settings.bonus&&!bonusMode&&(el===20||el===40||el===60)&&!bonusMarks[el]&&tleft>10){bonusMarks[el]=1;bonus()}if(bonusMode&&Date.now()>bonusEnd){feedback('⏰ หมดเวลาโบนัส','wrong');bonusMode=false;setTimeout(nextQ,800)}if(tleft<=0)finish()},1000)}
+function hud(){$('score').textContent=score;$('time').textContent=Math.max(0,tleft);$('qno').textContent=Math.min(qno,qtotal)+'/'+qtotal;$('ok').textContent=ok}
+function pick(a,n){return[...a].sort(()=>Math.random()-.5).slice(0,n)}
+function nextQ(){if(!playing)return;if(qno>=qtotal||tleft<=0){finish();return}bonusMode=false;qno++;cool=false;zigPassed=!settings.zig;correctWord=pick(selected,1)[0];choice=[correctWord,...pick(selected.filter(w=>w.eng!==correctWord.eng),settings.slots-1)].sort(()=>Math.random()-.5);$('inst').className='instruction';$('inst').innerHTML=`แตะคำที่แปลว่า <b>“${correctWord.thai}”</b>`;renderChoices();hud()}
+function bonus(){bonusMode=true;bonusEnd=Date.now()+10000;cool=false;zigPassed=!settings.zig;correctWord=pick(selected,1)[0];choice=[correctWord,...pick(selected.filter(w=>w.eng!==correctWord.eng),settings.slots-1)].sort(()=>Math.random()-.5);$('inst').className='instruction bonus';$('inst').innerHTML=`BONUS! แตะ <b>“${correctWord.eng}”</b> ใน 10 วินาที`;renderChoices();feedback('⚡ BONUS!','bonusText',700)}
+function renderChoices(){targets.forEach((t,i)=>{let w=choice[i];t.word=w;t.el.className='target';t.el.innerHTML=`<div class="eng">${w.eng}</div><div class="thai">${w.use}</div>`;pos(t)})}
+function touch(l,w,h){if(cool)return;if(settings.zig&&!zigPassed){$('inst').innerHTML=`วิ่งซิกแซกก่อน แล้วแตะ <b>“${correctWord.thai}”</b>`;return}let hands=[point(l[15],w,h),point(l[16],w,h)],r=Math.max(70,Math.min(w,h)*.08);for(let hand of hands){if(hand.v<.45)continue;for(let t of targets){if(Math.hypot(hand.x-t.x*w,hand.y-t.y*h)<r){hit(t);return}}}}
+function hit(t){if(cool)return;cool=true;let right=t.word.eng===correctWord.eng;if(right){t.el.classList.add('good');ok++;score+=bonusMode?50:10;feedback(bonusMode?'✅ BONUS +50':'✅ ถูกต้อง +10',bonusMode?'bonusText':'');beep(1);bonusMode=false;setTimeout(nextQ,900)}else{t.el.classList.add('bad');bad++;if(!bonusMode)score-=5;feedback(bonusMode?'❌ ไม่ใช่คำนี้':'❌ ผิด -5','wrong');beep(0);setTimeout(()=>{t.el.classList.remove('bad');cool=false},850)}hud()}
+function feedback(txt,cls='',ms=850){let f=$('feed');f.textContent=txt;f.className='feedback show '+cls;setTimeout(()=>f.classList.remove('show'),ms)}
+function beep(g){try{let A=window.AudioContext||window.webkitAudioContext,ac=new A(),fs=g?[523,659,784]:[220,180];fs.forEach((fr,i)=>{let o=ac.createOscillator(),gn=ac.createGain();o.frequency.value=fr;o.type=g?'triangle':'sawtooth';gn.gain.setValueAtTime(.001,ac.currentTime+i*.08);gn.gain.exponentialRampToValueAtTime(.18,ac.currentTime+i*.08+.02);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.08+.18);o.connect(gn);gn.connect(ac.destination);o.start(ac.currentTime+i*.08);o.stop(ac.currentTime+i*.08+.2)});setTimeout(()=>ac.close(),700)}catch(e){}}
+function avg(){return ok?(((Date.now()-startTime)/1000)/ok).toFixed(1):0}
+function finish(){if(!playing)return;playing=false;clearInterval(timer);save();$('rScore').textContent=score;$('rOk').textContent=ok;$('rBad').textContent=bad;$('rAvg').textContent=avg()+'s';$('level').textContent=score>=100?'Excellent! 🌟':score>=60?'Good job! 👍':'Nice try! 😊';scoreboard();show('result')}
+function exitGame(){playing=false;clearInterval(timer);try{camera&&camera.stop()}catch(e){}show('setup')}
+function save(){let a=JSON.parse(localStorage.whTapScores||'[]');a.push({name:settings.player,score,ok,date:new Date().toLocaleString('th-TH')});a.sort((x,y)=>y.score-x.score);localStorage.whTapScores=JSON.stringify(a.slice(0,10))}
+function scoreboard(){let a=JSON.parse(localStorage.whTapScores||'[]'),tb=$('scoreTable');tb.innerHTML=a.length?'':'<tr><td colspan="5">ยังไม่มีคะแนน</td></tr>';a.forEach((r,i)=>{tb.innerHTML+=`<tr><td>${i+1}</td><td>${String(r.name).replace(/[<>]/g,'')}</td><td>${r.score}</td><td>${r.ok}</td><td>${r.date}</td></tr>`})}
+function clearBoard(){if(confirm('ล้าง Top 10 ใช่ไหมคะ?')){localStorage.removeItem('whTapScores');scoreboard()}}
+addEventListener('load',init);
+</script>
+</body>
+</html>
